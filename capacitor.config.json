@@ -1,0 +1,8 @@
+{
+  "appId": "com.myworktime.app",
+  "appName": "MyWork Time",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

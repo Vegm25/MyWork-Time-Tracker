@@ -1,0 +1,6 @@
+{
+  "name": "My Work Time Tracker",
+  "description": "Personal Work Time & Overtime Tracker with Post Time, variable Tea Breaks, multi-language support, themes, and encrypted local backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers (Primitives)
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function hasValidDatePattern(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function hasValidTimePattern(val) {
+      return val is string && val.size() == 5 && val.matches('^[0-9]{2}:[0-9]{2}$');
+    }
+
+    function isValidPostTimeMap(pt) {
+      return pt is map
+        && pt.keys().hasAll(['recorded', 'date', 'startTime', 'endTime', 'durationMinutes', 'completed'])
+        && pt.keys().hasOnly(['recorded', 'date', 'startTime', 'endTime', 'durationMinutes', 'completed'])
+        && pt.recorded is bool
+        && hasValidDatePattern(pt.date)
+        && hasValidTimePattern(pt.startTime)
+        && hasValidTimePattern(pt.endTime)
+        && pt.durationMinutes is int && pt.durationMinutes >= 0 && pt.durationMinutes <= 1440
+        && pt.completed is bool;
+    }
+
+    function isValidTeaBreakMap(tb) {
+      return tb is map
+        && tb.keys().hasAll(['id', 'startTime', 'endTime', 'durationMinutes', 'notes'])
+        && tb.keys().hasOnly(['id', 'startTime', 'endTime', 'durationMinutes', 'notes'])
+        && tb.id is string && tb.id.size() >= 1 && tb.id.size() <= 64
+        && hasValidTimePattern(tb.startTime)
+        && hasValidTimePattern(tb.endTime)
+        && tb.durationMinutes is int && tb.durationMinutes >= 0 && tb.durationMinutes <= 1440
+        && tb.notes is string && tb.notes.size() <= 200;
+    }
+
+    function userRootExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data is map
+        && data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkRecord(data) {
+      return data is map
+        && data.keys().hasAll([
+          'id', 'ownerId', 'workDate', 'dayType', 'companyName', 'companyLocation',
+          'startTime', 'finishTime', 'crossesMidnight', 'totalElapsedMinutes',
+          'postTime', 'teaBreaks', 'totalTeaBreakMinutes', 'actualWorkingMinutes',
+          'regularMinutes', 'overtimeMinutes', 'untakenPostTimeOtMinutes',
+          'calculationMethod', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workDate', 'dayType', 'companyName', 'companyLocation',
+          'startTime', 'finishTime', 'crossesMidnight', 'totalElapsedMinutes',
+          'postTime', 'teaBreaks', 'totalTeaBreakMinutes', 'actualWorkingMinutes',
+          'regularMinutes', 'overtimeMinutes', 'untakenPostTimeOtMinutes',
+          'calculationMethod', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && hasValidDatePattern(data.workDate)
+        && data.dayType is string && data.dayType.size() <= 24
+        && data.dayType in ['work', 'weekly_off', 'sick_leave', 'personal_leave']
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.companyLocation is string && data.companyLocation.size() <= 120
+        && hasValidTimePattern(data.startTime)
+        && hasValidTimePattern(data.finishTime)
+        && data.crossesMidnight is bool
+        && data.totalElapsedMinutes is int && data.totalElapsedMinutes >= 0 && data.totalElapsedMinutes <= 2880
+        && isValidPostTimeMap(data.postTime)
+        && data.teaBreaks is list && data.teaBreaks.size() <= 10
+        && (data.teaBreaks.size() == 0 || isValidTeaBreakMap(data.teaBreaks[0]))
+        && data.totalTeaBreakMinutes is int && data.totalTeaBreakMinutes >= 0 && data.totalTeaBreakMinutes <= 1440
+        && data.actualWorkingMinutes is int && data.actualWorkingMinutes >= 0 && data.actualWorkingMinutes <= 2880
+        && data.regularMinutes is int && data.regularMinutes >= 0 && data.regularMinutes <= 1440
+        && data.overtimeMinutes is int && data.overtimeMinutes >= 0 && data.overtimeMinutes <= 2880
+        && data.untakenPostTimeOtMinutes is int && data.untakenPostTimeOtMinutes >= 0 && data.untakenPostTimeOtMinutes <= 240
+        && data.calculationMethod is string && data.calculationMethod.size() <= 24
+        && data.calculationMethod in ['actual', 'scheduled_finish']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'schemaVersion', 'companyName', 'companyLocation',
+          'regularStartTime', 'regularFinishTime', 'regularWorkingMinutes',
+          'regularPostStartTime', 'regularPostFinishTime', 'defaultPostTimeMinutes',
+          'regularTeaBreakStartTime', 'regularTeaBreakFinishTime',
+          'overtimeMethod', 'postTimeIsUnpaid', 'teaBreaksAreUnpaid',
+          'theme', 'language', 'timeFormat', 'workDaysOfWeek', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'schemaVersion', 'companyName', 'companyLocation',
+          'regularStartTime', 'regularFinishTime', 'regularWorkingMinutes',
+          'regularPostStartTime', 'regularPostFinishTime', 'defaultPostTimeMinutes',
+          'regularTeaBreakStartTime', 'regularTeaBreakFinishTime',
+          'overtimeMethod', 'postTimeIsUnpaid', 'teaBreaksAreUnpaid',
+          'theme', 'language', 'timeFormat', 'workDaysOfWeek', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 20
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.companyLocation is string && data.companyLocation.size() <= 120
+        && hasValidTimePattern(data.regularStartTime)
+        && hasValidTimePattern(data.regularFinishTime)
+        && data.regularWorkingMinutes is int && data.regularWorkingMinutes >= 60 && data.regularWorkingMinutes <= 1440
+        && hasValidTimePattern(data.regularPostStartTime)
+        && hasValidTimePattern(data.regularPostFinishTime)
+        && data.defaultPostTimeMinutes is int && data.defaultPostTimeMinutes >= 0 && data.defaultPostTimeMinutes <= 240
+        && hasValidTimePattern(data.regularTeaBreakStartTime)
+        && hasValidTimePattern(data.regularTeaBreakFinishTime)
+        && data.overtimeMethod is string && data.overtimeMethod.size() <= 24
+        && data.overtimeMethod in ['actual', 'scheduled_finish']
+        && data.postTimeIsUnpaid is bool
+        && data.teaBreaksAreUnpaid is bool
+        && data.theme is string && data.theme.size() <= 20
+        && data.theme in ['gray', 'dark', 'dark-green', 'dark-blue']
+        && data.language is string && data.language.size() <= 10
+        && data.language in ['en', 'ta', 'fr']
+        && data.timeFormat is string && data.timeFormat.size() <= 5
+        && data.timeFormat in ['12h', '24h']
+        && data.workDaysOfWeek is list && data.workDaysOfWeek.size() <= 7
+        && (data.workDaysOfWeek.size() == 0 || (data.workDaysOfWeek[0] is int && data.workDaysOfWeek[0] >= 0 && data.workDaysOfWeek[0] <= 6))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Users Collection (PII Restricted to Owner Only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Subcollection: Daily Work Records
+      match /records/{recordId} {
+        allow get: if isValidId(userId)
+          && isValidId(recordId)
+          && isVerifiedOwner(userId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isValidId(userId)
+          && isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(recordId)
+          && isVerifiedOwner(userId)
+          && isValidWorkRecord(incoming())
+          && incoming().id == recordId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(recordId)
+          && isVerifiedOwner(userId)
+          && isValidWorkRecord(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().workDate == existing().workDate
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dayType', 'companyName', 'companyLocation',
+            'startTime', 'finishTime', 'crossesMidnight', 'totalElapsedMinutes',
+            'postTime', 'teaBreaks', 'totalTeaBreakMinutes', 'actualWorkingMinutes',
+            'regularMinutes', 'overtimeMinutes', 'untakenPostTimeOtMinutes',
+            'calculationMethod', 'notes', 'updatedAt'
+          ])
+          && userRootExists(userId);
+
+        allow delete: if isValidId(userId)
+          && isValidId(recordId)
+          && isVerifiedOwner(userId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+      }
+
+      // Subcollection: User Settings / Preferences
+      match /config/{configId} {
+        allow get: if isValidId(userId)
+          && isValidId(configId)
+          && configId == 'preferences'
+          && isVerifiedOwner(userId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if false;
+
+        allow create: if isValidId(userId)
+          && isValidId(configId)
+          && configId == 'preferences'
+          && isVerifiedOwner(userId)
+          && isValidUserSettings(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(configId)
+          && configId == 'preferences'
+          && isVerifiedOwner(userId)
+          && isValidUserSettings(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schemaVersion', 'companyName', 'companyLocation',
+            'regularStartTime', 'regularFinishTime', 'regularWorkingMinutes',
+            'regularPostStartTime', 'regularPostFinishTime', 'defaultPostTimeMinutes',
+            'regularTeaBreakStartTime', 'regularTeaBreakFinishTime',
+            'overtimeMethod', 'postTimeIsUnpaid', 'teaBreaksAreUnpaid',
+            'theme', 'language', 'timeFormat', 'workDaysOfWeek', 'updatedAt'
+          ])
+          && userRootExists(userId);
+
+        allow delete: if isValidId(userId)
+          && isValidId(configId)
+          && configId == 'preferences'
+          && isVerifiedOwner(userId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+      }
+    }
+  }
+}

@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account root document for MyWork Time cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "WorkRecord": {
+      "title": "WorkRecord",
+      "description": "Single daily work or leave record synced across user devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dayType": {
+          "type": "string",
+          "enum": ["work", "weekly_off", "sick_leave", "personal_leave"],
+          "maxLength": 24
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "companyLocation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "finishTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "crossesMidnight": {
+          "type": "boolean"
+        },
+        "totalElapsedMinutes": {
+          "type": "integer"
+        },
+        "postTime": {
+          "type": "object",
+          "description": "Post Time status, time range, and completion state"
+        },
+        "teaBreaks": {
+          "type": "array",
+          "description": "Bounded list of up to 10 TeaBreakEntry maps"
+        },
+        "totalTeaBreakMinutes": {
+          "type": "integer"
+        },
+        "actualWorkingMinutes": {
+          "type": "integer"
+        },
+        "regularMinutes": {
+          "type": "integer"
+        },
+        "overtimeMinutes": {
+          "type": "integer"
+        },
+        "untakenPostTimeOtMinutes": {
+          "type": "integer"
+        },
+        "calculationMethod": {
+          "type": "string",
+          "enum": ["actual", "scheduled_finish"],
+          "maxLength": 24
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "workDate",
+        "dayType",
+        "companyName",
+        "companyLocation",
+        "startTime",
+        "finishTime",
+        "crossesMidnight",
+        "totalElapsedMinutes",
+        "postTime",
+        "teaBreaks",
+        "totalTeaBreakMinutes",
+        "actualWorkingMinutes",
+        "regularMinutes",
+        "overtimeMinutes",
+        "untakenPostTimeOtMinutes",
+        "calculationMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Synced user preferences, company workplace defaults, and overtime rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaVersion": {
+          "type": "integer"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "companyLocation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "regularStartTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "regularFinishTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "regularWorkingMinutes": {
+          "type": "integer"
+        },
+        "regularPostStartTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "regularPostFinishTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "defaultPostTimeMinutes": {
+          "type": "integer"
+        },
+        "regularTeaBreakStartTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "regularTeaBreakFinishTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "overtimeMethod": {
+          "type": "string",
+          "enum": ["actual", "scheduled_finish"],
+          "maxLength": 24
+        },
+        "postTimeIsUnpaid": {
+          "type": "boolean"
+        },
+        "teaBreaksAreUnpaid": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["gray", "dark", "dark-green", "dark-blue"],
+          "maxLength": 20
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ta", "fr"],
+          "maxLength": 10
+        },
+        "timeFormat": {
+          "type": "string",
+          "enum": ["12h", "24h"],
+          "maxLength": 5
+        },
+        "workDaysOfWeek": {
+          "type": "array",
+          "description": "Bounded array of weekday numbers 0..6"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "schemaVersion",
+        "companyName",
+        "companyLocation",
+        "regularStartTime",
+        "regularFinishTime",
+        "regularWorkingMinutes",
+        "regularPostStartTime",
+        "regularPostFinishTime",
+        "defaultPostTimeMinutes",
+        "regularTeaBreakStartTime",
+        "regularTeaBreakFinishTime",
+        "overtimeMethod",
+        "postTimeIsUnpaid",
+        "teaBreaksAreUnpaid",
+        "theme",
+        "language",
+        "timeFormat",
+        "workDaysOfWeek",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user account root document (PII restricted to verified owner only)."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/WorkRecord"
+      },
+      "description": "Daily work and leave logs owned by the authenticated user for PC and mobile sync."
+    },
+    "/users/{userId}/config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Synced workspace schedule, appearance, language, and overtime rules document."
+    }
+  }
+}
